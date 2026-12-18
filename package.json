@@ -1,56 +1,74 @@
 {
   "name": "material-datetime-picker",
-  "version": "2.4.0",
-  "description": "A Vanilla JS Material Design date/time picker component",
-  "main": "dist/material-datetime-picker.js",
-  "module": "dist/material-datetime-picker.mjs",
-  "jsnext:main": "dist/material-datetime-picker.mjs",
+  "version": "3.0.0",
+  "description": "A dependency-free, accessible Material Design date/time picker built on the native <dialog> element",
+  "keywords": [
+    "datepicker",
+    "timepicker",
+    "datetime",
+    "material",
+    "dialog",
+    "vanilla-js",
+    "accessible"
+  ],
+  "main": "./dist/material-datetime-picker.js",
+  "module": "./dist/material-datetime-picker.mjs",
+  "types": "./dist/types/index.d.ts",
+  "unpkg": "./dist/material-datetime-picker.min.js",
+  "jsdelivr": "./dist/material-datetime-picker.min.js",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/material-datetime-picker.mjs",
+      "require": "./dist/material-datetime-picker.js"
+    },
+    "./css": "./dist/material-datetime-picker.css",
+    "./material-datetime-picker.css": "./dist/material-datetime-picker.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "lib"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
   "scripts": {
-    "build": "rollup -c",
-    "build:watch": "rollup -c -w",
-    "clean": "rm -r dist/*",
-    "lint": "eslint lib/**/*.js",
-    "test": "jest"
+    "build": "npm run clean && rollup -c rollup.config.mjs && npm run build:types",
+    "build:types": "tsc -p tsconfig.build.json",
+    "build:watch": "rollup -c rollup.config.mjs -w",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
+    "prepublishOnly": "npm run check && npm run build"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/ripjar/material-datetime-picker.git"
+    "url": "git+https://github.com/webdotpulse/material-datetime-picker.git"
   },
+  "bugs": {
+    "url": "https://github.com/webdotpulse/material-datetime-picker/issues"
+  },
+  "homepage": "https://github.com/webdotpulse/material-datetime-picker#readme",
   "author": "@jivings",
   "contributors": [
     "Joe Whitfield-Seed <joeseed86@gmail.com>"
   ],
   "license": "MIT",
-  "dependencies": {
-    "moment": "2.10.6",
-    "rome": "https://github.com/jwhitfieldseed/rome.git#19f5d3031a922c29c52b9038b2832a827e5e99d6"
-  },
   "devDependencies": {
-    "babel-plugin-external-helpers": "^6.18.0",
-    "babel-plugin-transform-async-to-generator": "^6.22.0",
-    "babel-plugin-transform-es2015-modules-commonjs": "^6.22.0",
-    "babel-preset-es2015": "^6.18.0",
-    "babelrc-rollup": "^3.0.0",
-    "delay": "^1.3.1",
-    "eslint": "^3.13.1",
-    "eslint-config-airbnb-base": "^11.0.1",
-    "eslint-plugin-import": "^2.2.0",
-    "jest": "^18.1.0",
-    "node-sass": "^4.3.0",
-    "rollup": "^0.41.4",
-    "rollup-plugin-babel": "^2.7.1",
-    "rollup-plugin-sass": "^0.4.8",
-    "rollup-watch": "^3.2.2"
-  },
-  "jest": {
-    "moduleNameMapper": {
-      "\\.scss$": "<rootDir>/lib/js/__tests__/helpers/empty-module.js"
-    },
-    "testPathIgnorePatterns": [
-      "/helpers/"
-    ],
-    "setupFiles": [
-      "<rootDir>/lib/js/__tests__/helpers/dom-polyfills.js"
-    ]
+    "@eslint/js": "^10.0.1",
+    "@rollup/plugin-terser": "^1.1.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "happy-dom": "^21.0.4",
+    "prettier": "^3.10.3",
+    "rollup": "^5.0.4",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

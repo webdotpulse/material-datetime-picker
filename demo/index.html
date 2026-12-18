@@ -1,88 +1,140 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <title></title>
-  <link href='https://fonts.googleapis.com/css?family=Roboto' rel='stylesheet' type='text/css'>
-  <link href="https://fonts.googleapis.com/icon?family=Material+Icons"
-      rel="stylesheet">
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Material Datetime Picker – demo</title>
+    <link rel="stylesheet" href="../dist/material-datetime-picker.css" />
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: Roboto, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
 
-  <link rel="stylesheet" href="../dist/material-datetime-picker.css">
+      :root:has(#dark:checked) {
+        color-scheme: dark;
+      }
 
-  <style>
-    body {
-      font-family: 'Roboto', sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
+      body {
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        line-height: 1.5;
+        background: light-dark(#fafafa, #121212);
+        color: light-dark(#212121, #e8e8e8);
+      }
 
-    .c-btn {
-      font-size: 14px;
-      text-transform: capitalize;
-      font-weight: 600;
-      display: inline-block;
-      line-height: 36px;
-      cursor: pointer;
-      text-align: center;
-      text-transform: uppercase;
-      min-width: 88px;
-      height: 36px;
-      margin: 10px 8px;
-      padding: 0 8px;
-      text-align: center;
-      letter-spacing: .5px;
-      border-radius: 2px;
-      background: #F1F1F1;
-      color: #393939;
-      transition: background 200ms ease-in-out;
-      box-shadow: 0 3.08696px 5.82609px 0 rgba(0, 0, 0, 0.16174), 0 3.65217px 12.91304px 0 rgba(0, 0, 0, 0.12435);
-    }
+      section {
+        margin-block: 2rem;
+      }
 
-    .c-btn--flat {
-      background: transparent;
-      margin: 10px 8px;
-      min-width: 52px;
-    }
+      h2 {
+        font-size: 1.1rem;
+      }
 
-    .c-btn:hover {
-      background: rgba(153, 153, 153, 0.2);
-      color: #393939;
-    }
+      .demo-btn {
+        padding: 0.5rem 1rem;
+        border: 0;
+        border-radius: 4px;
+        background: #00838f;
+        color: #fff;
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
 
-    .c-btn:active {
-      box-shadow: 0 9.6087px 10.78261px 0 rgba(0, 0, 0, 0.17217), 0 13.56522px 30.3913px 0 rgba(0, 0, 0, 0.15043);
-    }
+      input[type='text'] {
+        padding: 0.5rem;
+        font: inherit;
+      }
 
-    .c-btn--flat, .c-btn--flat:hover, .c-btn--flat:active {
-      box-shadow: none;
-    }
+      output {
+        display: block;
+        margin-top: 0.5rem;
+        font-family: ui-monospace, monospace;
+      }
 
-  </style>
-</head>
-<body>
+      .theme-purple {
+        --mdtp-primary: #6a1b9a;
+        --mdtp-primary-dark: #4a148c;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Material Datetime Picker</h1>
+    <label><input type="checkbox" id="dark" /> Dark page colour scheme</label>
 
-  <a class="c-btn c-datepicker-btn">
-    <span class="material-icon">Open date picker</span>
-  </a>
+    <section>
+      <h2>Basic</h2>
+      <button type="button" class="demo-btn" id="basic-btn">Open date picker</button>
+      <output id="basic-output"></output>
+    </section>
 
-  <pre id="output"></pre>
+    <section>
+      <h2>Bound to an input, weekdays in the next 60 days only</h2>
+      <label>
+        Appointment
+        <input type="text" id="appointment" readonly />
+      </label>
+    </section>
 
+    <section>
+      <h2>Localised (Deutsch) with a custom theme</h2>
+      <button type="button" class="demo-btn" id="de-btn">Datum wählen</button>
+      <output id="de-output"></output>
+    </section>
 
-  <script src="https://unpkg.com/babel-polyfill@6.2.0/dist/polyfill.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.17.1/moment.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/rome/2.1.22/rome.standalone.js"></script>
-  <script src="../dist/material-datetime-picker.js" charset="utf-8"></script>
+    <script type="module">
+      import MaterialDatetimePicker from '../dist/material-datetime-picker.mjs';
 
-  <script>
+      // Basic
+      const basicOutput = document.getElementById('basic-output');
+      const basic = new MaterialDatetimePicker()
+        .on('submit', (date) => (basicOutput.value = date.toString()))
+        .on('cancel', () => (basicOutput.value = 'Cancelled'));
+      document.getElementById('basic-btn').addEventListener('click', () => basic.open());
 
-    var picker = new MaterialDatetimePicker({})
-      .on('submit', function(d) {
-        output.innerText = d;
+      // Input binding with min/max and a validator
+      const input = document.getElementById('appointment');
+      const today = new Date();
+      const appointment = new MaterialDatetimePicker({
+        el: input,
+        min: today,
+        max: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 60),
+        dateValidator: (date) => date.getDay() !== 0 && date.getDay() !== 6,
+        format: { dateStyle: 'medium', timeStyle: 'short' }
+      });
+      input.addEventListener('click', () => appointment.open());
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          appointment.open();
+        }
       });
 
-    var el = document.querySelector('.c-datepicker-btn');
-    el.addEventListener('click', function() {
-      picker.open();
-    }, false);
-
-</script>
-</body>
+      // Localised and themed
+      const deOutput = document.getElementById('de-output');
+      const de = new MaterialDatetimePicker({
+        locale: 'de-DE',
+        styles: { dialog: 'c-datepicker theme-purple' },
+        labels: {
+          title: 'Datum und Uhrzeit wählen',
+          cancel: 'Abbrechen',
+          ok: 'OK',
+          previousMonth: 'Vorheriger Monat',
+          nextMonth: 'Nächster Monat',
+          showCalendar: 'Kalender anzeigen',
+          showClock: 'Uhr anzeigen',
+          hours: 'Stunden',
+          minutes: 'Minuten',
+          period: 'Vormittag oder Nachmittag'
+        }
+      }).on('submit', (date) => {
+        deOutput.value = date.toLocaleString('de-DE', { dateStyle: 'full', timeStyle: 'short' });
+      });
+      document.getElementById('de-btn').addEventListener('click', () => de.open());
+    </script>
+  </body>
 </html>

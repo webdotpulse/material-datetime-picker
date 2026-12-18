@@ -1,138 +1,243 @@
-# Material Datetime Picker 
+# Material Datetime Picker
 
-A Material Design date/time picker modal, built for the web. Works well with Materialize, or standalone.
+A Material Design date and time picker for the web. It has no dependencies and is built on the native `<dialog>` element.
 
-[https://ripjar.github.io/material-datetime-picker/](https://ripjar.github.io/material-datetime-picker/)
+[![CI][ci-badge]][ci]
+[![npm][npm-badge]][npm]
 
-[![Status][status]](https://travis-ci.org/ripjar/material-datetime-picker) 
-[![Package][npm]](https://www.npmjs.com/package/material-datetime-picker)
+![Date selection][date] ![Time selection][time]
 
-![Time][date] ![Time][time]
+- **No dependencies.** It uses `Date` and `Intl` from the platform. moment, rome and Material Icons are no longer needed.
+- **Accessible.** It opens as a modal `<dialog>` and traps and restores focus. The calendar is a keyboard grid that follows the WAI-ARIA date picker pattern, and the clock is made of native radio groups.
+- **Localised.** Month names, weekdays, digits, AM/PM and the first day of the week come from the locale.
+- **Themeable.** Colours and sizes are CSS custom properties. It supports light and dark schemes and forced colours, and it respects reduced-motion settings.
+- **Small.** It ships as ESM and UMD with TypeScript declarations.
+
+> [!IMPORTANT]
+> v3 is a rewrite and has breaking changes. If you are upgrading from v2, read the [migration guide](#migrating-from-v2).
 
 ## Installation
 
-```
+```sh
 npm install material-datetime-picker
 ```
 
-#### Dependencies
+Include the stylesheet once. You can use a bundler:
 
-The picker depends on Google's Material Design icons (packaged with Materialize), or included in the `head` of the document;
-
-```html
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+```js
+import 'material-datetime-picker/css';
 ```
 
---- 
-
-For best results also include Google's Material Font `Roboto`;
+or a `<link>`:
 
 ```html
-<link href='https://fonts.googleapis.com/css?family=Roboto' rel='stylesheet' type='text/css'>
+<link rel="stylesheet" href="node_modules/material-datetime-picker/dist/material-datetime-picker.css" />
 ```
 
----
+For best results, use the Roboto font. The picker inherits `font-family`, or you can set `--mdtp-font-family`.
 
-If you want to use this project as a standalone `<script>`, you can use  `dist/material-datetime-picker.js`. You'll need to include `moment.js` and `rome.js` as well:
-
+### Script tag / CDN
 
 ```html
-<script src="https://cdnjs.cloudflare.com/ajax/libs/rome/2.1.22/rome.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.17.1/moment.js"></script>
-<script src="material-datetime-picker.js" charset="utf-8"></script>
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/material-datetime-picker@3/dist/material-datetime-picker.css"
+/>
+<script src="https://unpkg.com/material-datetime-picker@3"></script>
+<script>
+  const picker = new MaterialDatetimePicker();
+</script>
+```
+
+### ES modules without a bundler
+
+```html
+<script type="module">
+  import MaterialDatetimePicker from 'https://unpkg.com/material-datetime-picker@3/dist/material-datetime-picker.mjs';
+</script>
 ```
 
 ## Usage
 
-### Manual (recommended)
+```js
+import MaterialDatetimePicker from 'material-datetime-picker';
 
-The picker can be instantiated and interacted with manally;
-    
-```javascript
-import MaterialDateTimePicker from 'material-datetime-picker';
+const picker = new MaterialDatetimePicker()
+  .on('submit', (date) => console.log('picked', date.toISOString()))
+  .on('cancel', () => console.log('cancelled'));
 
-const picker = new MaterialDateTimePicker()
-    .on('submit', (val) => console.log(`data: ${val}`))
-    .on('open', () => console.log('opened'))
-    .on('close', () => console.log('closed'));
-
-document.querySelector('.c-datepicker-btn')
-    .on('click', () => picker.open());        
+document.querySelector('#pick').addEventListener('click', () => picker.open());
 ```
 
----
+### Bound to an input
 
-### As form input
+When `el` is an `<input>`, its `value` is set to the formatted date when the picker closes. Every picker event is also dispatched on `el` as a `CustomEvent` with `detail: { value, picker }`.
 
-The picker is decoupled from any single form element for simplicity. However, it should be simple to link the picker to a form input or button. For instance, given the input element `<input class="c-datepicker-input" />`, the following could be written;
-    
-```javascript
-import MaterialDateTimePicker from 'material-datetime-picker';
+```html
+<label for="when">Appointment</label>
+<input id="when" readonly />
+```
 
-const input = document.querySelector('.c-datepicker-input');
-const picker = new MaterialDateTimePicker()
-    .on('submit', (val) => {
-      input.value = val.format("DD/MM/YYYY");
-    });
+```js
+const input = document.querySelector('#when');
+const picker = new MaterialDatetimePicker({
+  el: input,
+  format: { dateStyle: 'medium', timeStyle: 'short' },
+  min: new Date(),
+  dateValidator: (date) => date.getDay() !== 0 && date.getDay() !== 6 // weekdays only
+});
 
-input.addEventListener('focus', () => picker.open());      
+input.addEventListener('click', () => picker.open());
+input.addEventListener('submit', (e) => console.log(e.detail.value));
 ```
 
 ## Options
-    
-All options are optional, including the `el`.
 
-```javascript
-{
-    // DOM Element to attach the datepicker. This element will receive 
-    // events when the data changes. If an input element, will be 
-    // populated with formatted date and time chosen.
-    // `el` must be a DOM Element object. Selectpr strings or wrappers
-    // like a jQuery selection are not supported.
-    el: document.querySelector('.c-datepicker-btn'),
-    // if `el` is set, the format used to display the datetime in the input, 
-    format: 'DD/MM/YY', 
-    //  the default value of the picker
-    default: moment(),
-    // the container to append the picker. If you change this, you need to make
-    // sure your element has a z-index > 0 so that it displays in front of the scrim.
-    container: document.body,    
-    // cosmetic classes that can be overriden
-    // mostly used for styling the calendar
-    styles: {
-        scrim: 'c-scrim',
-        back: 'c-datepicker__back',
-        container: 'c-datepicker__calendar',
-        date: 'c-datepicker__date',
-        dayBody: 'c-datepicker__days-body',
-        dayBodyElem: 'c-datepicker__day-body',
-        dayConcealed: 'c-datepicker__day--concealed',
-        dayDisabled: 'c-datepicker__day--disabled',
-        dayHead: 'c-datepicker__days-head',
-        dayHeadElem: 'c-datepicker__day-head',
-        dayRow: 'c-datepicker__days-row',
-        dayTable: 'c-datepicker__days',
-        month: 'c-datepicker__month',
-        next: 'c-datepicker__next',
-        positioned: 'c-datepicker--fixed',
-        selectedDay: 'c-datepicker__day--selected',
-        selectedTime: 'c-datepicker__time--selected',
-        time: 'c-datepicker__time',
-        timeList: 'c-datepicker__time-list',
-        timeOption: 'c-datepicker__time-option',
-        clockNum: 'c-datepicker__clock__num'
-    },
-    // date range to allow (see rome validator factories)
-    dateValidator: null       
+Every option is optional.
+
+| Option                 | Type                                                 | Default                     | Description                                                                                                                          |
+| ---------------------- | ---------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `default`              | `Date \| number \| string`                           | start of the current hour   | Initial value. Objects with `toDate()` (moment, dayjs) or `toJSDate()` (Luxon) also work.                                             |
+| `el`                   | `HTMLElement`                                        | –                           | Receives every event as a DOM `CustomEvent`. On close, an `<input>` gets the formatted `value` and other elements get `data-value`. |
+| `format`               | `Intl.DateTimeFormatOptions \| (date: Date) => string` | `{ dateStyle: 'short' }`    | How the value is written to `el`.                                                                                                     |
+| `locale`               | `string`                                             | browser locale              | BCP 47 locale for all text, for example `'de-DE'`.                                                                                    |
+| `weekStart`            | `0`–`6`                                              | from the locale             | First day of the week (0 = Sunday).                                                                                                   |
+| `min` / `max`          | `Date \| number \| string`                           | –                           | Earliest and latest selectable day.                                                                                                   |
+| `dateValidator`        | `(date: Date) => boolean`                            | –                           | Return `false` to disable a day.                                                                                                      |
+| `container`            | `HTMLElement`                                        | `document.body`             | Element the dialog is appended to. The dialog is shown in the top layer, so you don't need to manage `z-index`.                       |
+| `closeOnBackdropClick` | `boolean`                                            | `true`                      | Cancel when the backdrop is clicked.                                                                                                  |
+| `styles`               | `Partial<PickerStyles>`                              | see [Styles](#styles)       | Override CSS class names.                                                                                                             |
+| `labels`               | `Partial<PickerLabels>`                              | see [Labels](#labels)       | Text, for localisation.                                                                                                               |
+
+## Methods
+
+| Method                          | Returns         | Description                                                                                          |
+| ------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
+| `open()`                        | `this`          | Show the picker as a modal dialog.                                                                   |
+| `submit()`                      | `Promise<void>` | Keep the current value, fire `submit` and close. Same as the OK button.                              |
+| `cancel()`                      | `Promise<void>` | Restore the value from when the picker opened, fire `cancel` and close. Same as Cancel, Esc and a backdrop click. |
+| `close()`                       | `Promise<void>` | Close without firing `submit` or `cancel`. Resolves after the exit animation.                        |
+| `get()`                         | `Date`          | A copy of the selected value.                                                                        |
+| `set(value, { silent? })`       | `this`          | Change the value, rounded to 5 minutes. Works while the picker is closed. `silent: true` fires no events. |
+| `on(event, fn)` / `once` / `off` | `this`         | Listen for events. Separate several names with spaces. `'*'` receives `(eventName, value)`.          |
+| `destroy()`                     | `void`          | Remove the dialog immediately and every listener.                                                     |
+| `isOpen` / `dialog`             | getters         | Whether the picker is open, and its `<dialog>` element (or `null`).                                  |
+
+## Events
+
+Each listener receives the current value as a `Date`.
+
+| Event         | When                                                  |
+| ------------- | ----------------------------------------------------- |
+| `open`        | The dialog opened.                                    |
+| `change`      | The value changed (fired with one of the two below).  |
+| `change:date` | The day changed.                                      |
+| `change:time` | The hour or minute changed.                           |
+| `submit`      | The user pressed OK.                                  |
+| `cancel`      | The user pressed Cancel or Esc, or clicked the backdrop. |
+| `close`       | The dialog was removed after its exit animation.      |
+
+## Theming
+
+Set any of these custom properties on `:root`, on a container, or on a class added through `styles.dialog`.
+
+| Property                                   | Default                                  |
+| ------------------------------------------ | ---------------------------------------- |
+| `--mdtp-primary`                           | `#00838f`                                |
+| `--mdtp-primary-dark`                      | `#006064` (weekday strip)                |
+| `--mdtp-on-primary`                        | `#fff`                                   |
+| `--mdtp-accent`                            | primary, lightened in dark mode          |
+| `--mdtp-surface` / `--mdtp-on-surface`     | white / 87% black, dark-aware            |
+| `--mdtp-muted` / `--mdtp-subtle`           | secondary text / clock face background   |
+| `--mdtp-hover`                             | 14% of primary                           |
+| `--mdtp-scrim`                             | `rgb(0 0 0 / 0.54)`                      |
+| `--mdtp-dimmed-opacity`                    | `0.72` (inactive header parts)           |
+| `--mdtp-radius`                            | `4px`                                    |
+| `--mdtp-width`                             | `300px`                                  |
+| `--mdtp-duration`                          | `200ms`                                  |
+| `--mdtp-font-family`                       | `inherit`                                |
+| `--mdtp-clock-size` / `-radius` / `-num-size` | `240px` / `96px` / `40px`             |
+
+```css
+/* v2 colours */
+:root {
+  --mdtp-primary: #00bcd4;
+  --mdtp-primary-dark: #0097a7;
 }
 ```
 
+The picker follows the page's `color-scheme` and switches to dark colours with `light-dark()` when `color-scheme: dark` (or `light dark`) is in effect.
+
+### Styles
+
+The `styles` option replaces class names. Keep the defaults if you want to extend them. For example, use `{ dialog: 'c-datepicker my-theme' }` to add a theme class.
+
+`dialog` (`c-datepicker`), `container`, `month`, `back`, `next`, `dayTable`, `dayHead`, `dayHeadElem`, `dayRow`, `dayBody`, `dayBodyElem`, `dayConcealed`, `dayDisabled`, `selectedDay` and `clockNum`. The defaults are exported as `MaterialDatetimePicker.defaultStyles`.
+
+### Labels
+
+`title`, `cancel`, `ok`, `previousMonth`, `nextMonth`, `showCalendar`, `showClock`, `hours`, `minutes`, `period`, `am` and `pm`. The English defaults are exported as `MaterialDatetimePicker.defaultLabels`. `am` and `pm` default to the locale's names. Labels are HTML-escaped.
+
+```js
+new MaterialDatetimePicker({
+  locale: 'de-DE',
+  labels: { title: 'Datum und Uhrzeit wählen', cancel: 'Abbrechen', ok: 'OK' }
+});
+```
+
+## Accessibility
+
+The picker is a modal `<dialog>` with an accessible name. Opening it moves focus to the selected day, and closing it returns focus to the element that was focused before. The rest of the page is inert while it is open.
+
+| Key                       | Action                                    |
+| ------------------------- | ----------------------------------------- |
+| Arrow keys                | Move by day or week (calendar)            |
+| Home / End                | First or last day of the week             |
+| Page Up / Page Down       | Previous or next month                    |
+| Shift + Page Up / Down    | Previous or next year                     |
+| Enter / Space             | Select the focused day                    |
+| Arrow keys on the clock   | Change the hour or minute (radio group)   |
+| Enter on an hour          | Go to the minutes                         |
+| Tab / Shift + Tab         | Move between controls                     |
+| Esc                       | Cancel                                    |
+
+## Browser support
+
+The picker targets Baseline 2023 browsers: Chrome/Edge 111+, Firefox 121+ and Safari 16.2+. It requires `HTMLDialogElement.showModal()`, private class fields, `Intl.DateTimeFormat`, CSS `:has()` and `color-mix()`. Some features are progressive enhancements: `@starting-style` and `overlay` exit animations, `closedby="any"` light dismiss (with a script fallback for other browsers), `light-dark()` dark colours and `Intl.Locale#getWeekInfo`. Without them the picker still works.
+
+## Migrating from v2
+
+- **No moment or rome.** Remove both script tags and packages. Event values and `get()` are now `Date` objects, so use `date.toISOString()`, `Intl.DateTimeFormat` or your own date library. `default`, `min`, `max` and `set()` also accept objects with `toDate()`, so moment values still work as input.
+- **`format`** now takes `Intl.DateTimeFormatOptions` or a function. Moment format strings throw a `TypeError`. For example, `format: (d) => moment(d).format('DD/MM/YY')`.
+- **`dateValidator`** is a plain `(date) => boolean`. rome validator factories no longer work. Use `min`/`max` for ranges.
+- **CSS is not imported by the JS.** Include `material-datetime-picker/css` or the `<link>`. The Material Icons font is no longer needed.
+- **Cancel, Esc and a backdrop click** now restore the previous value and fire `cancel`.
+- **`el`** is updated when the picker closes instead of live. Its DOM events now carry `detail: { value, picker }` (in v2 the data was never delivered).
+- **`styles`**: `scrim` and the rome-only keys (`date`, `time`, `timeList`, `timeOption`, `selectedTime`, `positioned`) were removed. `dialog` was added.
+- **`data()`** was removed.
+- **Default colour** changed to an AA-contrast teal. See [Theming](#theming) to restore the v2 colours.
+- **`container`** no longer needs a `z-index`.
+- The UMD global is `MaterialDatetimePicker`, and bower is no longer supported.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full list.
+
+## Development
+
+```sh
+npm install
+npm run check   # lint, format check, typecheck, tests
+npm run build   # dist/ (ESM, UMD, minified UMD, CSS, .d.ts)
+```
+
+Open `demo/index.html` through any static server after building.
+
 ## License
 
-MIT
+MIT, see [LICENCE.md](LICENCE.md).
 
-
-[date]: https://github.com/ripjar/material-datepicker/raw/master/demo/date.png "Date select image"
-[time]: https://github.com/ripjar/material-datepicker/raw/master/demo/time.png "Time select image"
-[status]: https://api.travis-ci.org/ripjar/material-datetime-picker.svg "Build Status"
-[npm]: https://img.shields.io/npm/v/material-datetime-picker.svg "Package"
+[date]: demo/date.png 'Date selection'
+[time]: demo/time.png 'Time selection'
+[ci]: https://github.com/webdotpulse/material-datetime-picker/actions/workflows/ci.yml
+[ci-badge]: https://github.com/webdotpulse/material-datetime-picker/actions/workflows/ci.yml/badge.svg
+[npm]: https://www.npmjs.com/package/material-datetime-picker
+[npm-badge]: https://img.shields.io/npm/v/material-datetime-picker.svg
