@@ -5,7 +5,7 @@ A Material Design date and time picker for the web. It has no dependencies and i
 [![CI][ci-badge]][ci]
 [![npm][npm-badge]][npm]
 
-![Date selection][date] ![Time selection][time]
+![Date selection][date] ![Time selection][time] ![24-hour time selection][time24]
 
 - **No dependencies.** It uses `Date` and `Intl` from the platform. moment, rome and Material Icons are no longer needed.
 - **Accessible.** It opens as a modal `<dialog>` and traps and restores focus. The calendar is a keyboard grid that follows the WAI-ARIA date picker pattern, and the clock is made of native radio groups.
@@ -69,6 +69,15 @@ const picker = new MaterialDatetimePicker()
 document.querySelector('#pick').addEventListener('click', () => picker.open());
 ```
 
+### 24-hour clock
+
+The clock follows the locale: `en-US` gets a 12-hour clock, while `de-DE` and `en-GB` get 24-hour clocks. You can force either one:
+
+```js
+new MaterialDatetimePicker({ hourCycle: 'h23' }); // 00–23, no AM/PM
+new MaterialDatetimePicker({ locale: 'de-DE', hourCycle: 'h12' }); // AM/PM in German
+```
+
 ### Bound to an input
 
 When `el` is an `<input>`, its `value` is set to the formatted date when the picker closes. Every picker event is also dispatched on `el` as a `CustomEvent` with `detail: { value, picker }`.
@@ -102,6 +111,7 @@ Every option is optional.
 | `format`               | `Intl.DateTimeFormatOptions \| (date: Date) => string` | `{ dateStyle: 'short' }`    | How the value is written to `el`.                                                                                                     |
 | `locale`               | `string`                                             | browser locale              | BCP 47 locale for all text, for example `'de-DE'`.                                                                                    |
 | `weekStart`            | `0`–`6`                                              | from the locale             | First day of the week (0 = Sunday).                                                                                                   |
+| `hourCycle`            | `'h12' \| 'h23'`                                     | from the locale             | `'h12'`: 12-hour clock with AM/PM. `'h23'`: 24-hour clock with 00–23 on two rings. When set explicitly, it also applies to `format`. |
 | `min` / `max`          | `Date \| number \| string`                           | –                           | Earliest and latest selectable day.                                                                                                   |
 | `dateValidator`        | `(date: Date) => boolean`                            | –                           | Return `false` to disable a day.                                                                                                      |
 | `container`            | `HTMLElement`                                        | `document.body`             | Element the dialog is appended to. The dialog is shown in the top layer, so you don't need to manage `z-index`.                       |
@@ -157,6 +167,7 @@ Set any of these custom properties on `:root`, on a container, or on a class add
 | `--mdtp-duration`                          | `200ms`                                  |
 | `--mdtp-font-family`                       | `inherit`                                |
 | `--mdtp-clock-size` / `-radius` / `-num-size` | `240px` / `96px` / `40px`             |
+| `--mdtp-clock-inner-radius` / `-inner-num-size` | `60px` / `32px` (24-hour inner ring) |
 
 ```css
 /* v2 colours */
@@ -198,6 +209,8 @@ The picker is a modal `<dialog>` with an accessible name. Opening it moves focus
 | Enter / Space             | Select the focused day                    |
 | Arrow keys on the clock   | Change the hour or minute (radio group)   |
 | Enter on an hour          | Go to the minutes                         |
+
+With a mouse, pen or finger, you can press anywhere on the dial and drag. The hand follows and snaps to the nearest number, and on a 24-hour clock it picks whichever ring is closer. Releasing on the hours face moves on to the minutes. The hand animates the short way round, and reduced-motion settings are respected.
 | Tab / Shift + Tab         | Move between controls                     |
 | Esc                       | Cancel                                    |
 
@@ -214,6 +227,7 @@ The picker targets Baseline 2023 browsers: Chrome/Edge 111+, Firefox 121+ and Sa
 - **Cancel, Esc and a backdrop click** now restore the previous value and fire `cancel`.
 - **`el`** is updated when the picker closes instead of live. Its DOM events now carry `detail: { value, picker }` (in v2 the data was never delivered).
 - **`styles`**: `scrim` and the rome-only keys (`date`, `time`, `timeList`, `timeOption`, `selectedTime`, `positioned`) were removed. `dialog` was added.
+- **The clock follows the locale.** 24-hour locales get a 24-hour clock. Pass `hourCycle: 'h12'` to keep the v2 AM/PM clock.
 - **`data()`** was removed.
 - **Default colour** changed to an AA-contrast teal. See [Theming](#theming) to restore the v2 colours.
 - **`container`** no longer needs a `z-index`.
@@ -237,6 +251,7 @@ MIT, see [LICENCE.md](LICENCE.md).
 
 [date]: demo/date.png 'Date selection'
 [time]: demo/time.png 'Time selection'
+[time24]: demo/time-24h.png '24-hour time selection'
 [ci]: https://github.com/webdotpulse/material-datetime-picker/actions/workflows/ci.yml
 [ci-badge]: https://github.com/webdotpulse/material-datetime-picker/actions/workflows/ci.yml/badge.svg
 [npm]: https://www.npmjs.com/package/material-datetime-picker

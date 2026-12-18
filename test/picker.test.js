@@ -23,12 +23,17 @@ function press(el, key, init) {
 }
 
 /**
- * Click like a pointer user would (pointerdown first).
+ * Click like a pointer user would: pointerdown, pointerup, then click.
  *
  * @param {Element} el
  */
 function tap(el) {
-  el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  el.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1 })
+  );
+  el.dispatchEvent(
+    new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1 })
+  );
   /** @type {HTMLElement} */ (el).click();
 }
 
@@ -211,7 +216,8 @@ describe('value', () => {
     picker.set(new Date(2017, 1, 1, 23, 58));
     expect(picker.get()).toEqual(new Date(2017, 1, 2, 0, 0));
     expect($('.js-date-day').textContent).toBe('2');
-    expect($('.js-date-hours').textContent).toBe('00');
+    expect($('.js-date-hours').textContent).toBe('12');
+    expect($('.js-date-period').textContent).toBe('AM');
   });
 
   test('set() rejects invalid dates', () => {
@@ -433,8 +439,34 @@ describe('clock', () => {
     expect(radio('hours', 5).checked).toBe(true);
     expect(radio('minutes', 25).checked).toBe(true);
     expect(radio('period', 'pm').checked).toBe(true);
-    expect($('.js-date-hours').textContent).toBe('17');
+    expect($('.js-date-hours').textContent).toBe('5');
     expect($('.js-date-minutes').textContent).toBe('25');
+    expect($('.js-date-period').textContent).toBe('PM');
+  });
+
+  test('the hand points at the selected number and takes the short way round', () => {
+    const picker = openPicker({ default: new Date(2017, 1, 1, 11, 55) });
+    /** @param {'hours' | 'minutes'} face */
+    const rotation = (face) =>
+      $(`.js-clock-${face}`).style.getPropertyValue('--_mdtp-hand-rotation');
+    expect(rotation('hours')).toBe('330deg');
+    expect(rotation('minutes')).toBe('330deg');
+    picker.set(new Date(2017, 1, 1, 12, 0));
+    // 11 → 12 o'clock moves forward 30deg instead of spinning back 330deg
+    expect(rotation('hours')).toBe('360deg');
+    expect(rotation('minutes')).toBe('360deg');
+    picker.set(new Date(2017, 1, 1, 9, 0));
+    expect(rotation('hours')).toBe('270deg');
+  });
+
+  test('a pointer press does not toggle the radio a second time', () => {
+    const picker = openPicker({ default: new Date(2017, 1, 1, 9, 0) });
+    $('.js-show-clock').click();
+    $('.js-date-minutes').click();
+    tap(radio('minutes', 40));
+    expect(picker.get()).toEqual(new Date(2017, 1, 1, 9, 40));
+    expect(radio('minutes', 40).checked).toBe(true);
+    expect(document.activeElement).toBe(radio('minutes', 40));
   });
 
   test('choosing an hour with a pointer keeps AM/PM and moves on to minutes', () => {
@@ -498,6 +530,12 @@ describe('clock', () => {
     expect(document.activeElement).toBe(radio('minutes', 30));
   });
 
+  test('positions are applied without inline style attributes in the markup', () => {
+    openPicker();
+    const item = /** @type {HTMLElement} */ ($('.js-clock-hours [data-pos="3"]'));
+    expect(item.style.getPropertyValue('--i')).toBe('3');
+  });
+
   test('radio groups are unique per instance', () => {
     openPicker();
     openPicker();
@@ -505,6 +543,83 @@ describe('clock', () => {
       $$('input[type="radio"]').map((r) => /** @type {HTMLInputElement} */ (r).name)
     );
     expect(names.size).toBe(6);
+  });
+});
+
+describe('24-hour clock', () => {
+  /** @param {'hours' | 'minutes' | 'period'} name @param {string | number} value */
+  const radio = (name, value) =>
+    /** @type {HTMLInputElement} */ ($(`input[name$="-${name}"][value="${value}"]`));
+
+  test('hourCycle "h23" shows 0–23 on two rings and no AM/PM', () => {
+    openPicker({ hourCycle: 'h23', default: new Date(2017, 1, 1, 17, 25) });
+    const hours = $$('.js-clock-hours input');
+    expect(hours.map((r) => /** @type {HTMLInputElement} */ (r).value)).toEqual(
+      Array.from({ length: 24 }, (_, i) => String(i))
+    );
+    expect($$('.js-clock-hours .c-datepicker__clock-item--inner')).toHaveLength(12);
+    expect(radio('hours', 0).closest('.c-datepicker__clock-item--inner')).not.toBeNull();
+    expect(radio('hours', 12).closest('.c-datepicker__clock-item--inner')).toBeNull();
+    expect($$('input[name$="-period"]')).toHaveLength(0);
+    expect(document.querySelector('.js-date-period')).toBeNull();
+    expect(radio('hours', 17).checked).toBe(true);
+    expect($('.js-date-hours').textContent).toBe('17');
+    expect($('dialog').dataset.hourCycle).toBe('h23');
+  });
+
+  test('choosing an hour sets it directly', () => {
+    const picker = openPicker({ hourCycle: 'h23', default: new Date(2017, 1, 1, 9, 30) });
+    $('.js-show-clock').click();
+    tap(radio('hours', 15));
+    expect(picker.get()).toEqual(new Date(2017, 1, 1, 15, 30));
+    expect($('.js-clock-minutes').hidden).toBe(false);
+    picker.set(new Date(2017, 1, 1, 9, 30));
+    const midnight = radio('hours', 0);
+    midnight.checked = true;
+    midnight.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(picker.get().getHours()).toBe(0);
+  });
+
+  test('the hand reaches the inner ring for 00 and 13–23', () => {
+    const picker = openPicker({ hourCycle: 'h23', default: new Date(2017, 1, 1, 14, 0) });
+    const face = $('.js-clock-hours');
+    expect(face.hasAttribute('data-inner')).toBe(true);
+    expect(face.style.getPropertyValue('--_mdtp-hand-rotation')).toBe('60deg');
+    picker.set(new Date(2017, 1, 1, 2, 0));
+    expect(face.hasAttribute('data-inner')).toBe(false);
+    expect(face.style.getPropertyValue('--_mdtp-hand-rotation')).toBe('60deg');
+  });
+
+  test('defaults to the locale’s clock', () => {
+    openPicker({ locale: 'de-DE' });
+    expect($('dialog').dataset.hourCycle).toBe('h23');
+    document.body.innerHTML = '';
+    openPicker({ locale: 'en-US' });
+    expect($('dialog').dataset.hourCycle).toBe('h12');
+  });
+
+  test('hourCycle can force a 12-hour clock in a 24-hour locale', () => {
+    openPicker({ locale: 'de-DE', hourCycle: 'h12' });
+    expect($$('input[name$="-period"]')).toHaveLength(2);
+  });
+
+  test('an explicit hourCycle is applied to the output format', () => {
+    const input = document.createElement('input');
+    document.body.append(input);
+    const picker = new MaterialDatetimePicker({
+      el: input,
+      locale: 'en-US',
+      hourCycle: 'h23',
+      format: { timeStyle: 'short' },
+      default: new Date(2017, 1, 1, 17, 25)
+    });
+    picker.set(new Date(2017, 1, 1, 17, 30));
+    expect(input.value).toBe('17:30');
+  });
+
+  test('unknown hourCycle values throw', () => {
+    // @ts-expect-error invalid on purpose
+    expect(() => new MaterialDatetimePicker({ hourCycle: '24h' })).toThrow(/hourCycle/);
   });
 });
 

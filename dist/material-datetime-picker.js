@@ -315,6 +315,67 @@
   }
 
   //
+  // Geometry helpers for the clock dial. Positions are numbered 0 to 11
+  // clockwise from 12 o'clock, 30 degrees apart.
+  //
+
+  /** Number of positions around the dial. */
+  const CLOCK_POSITIONS = 12;
+
+  const STEP = 360 / CLOCK_POSITIONS;
+
+  /**
+   * The dial position and distance from the centre for a point given relative
+   * to the centre of the dial (screen coordinates, y grows downwards).
+   *
+   * @param {number} dx
+   * @param {number} dy
+   * @returns {{ position: number, distance: number }}
+   */
+  function positionFromPoint(dx, dy) {
+    const degrees = (Math.atan2(dx, -dy) * 180) / Math.PI;
+    const angle = (degrees + 360) % 360;
+    return {
+      position: Math.round(angle / STEP) % CLOCK_POSITIONS,
+      distance: Math.hypot(dx, dy)
+    };
+  }
+
+  /**
+   * The rotation (in degrees) to animate to so the hand travels the short way
+   * round. `current` is the previous, possibly unwrapped, rotation.
+   *
+   * @param {number | null} current
+   * @param {number} position 0 to 11
+   * @returns {number}
+   */
+  function nextRotation(current, position) {
+    const target = position * STEP;
+    if (current === null || !Number.isFinite(current)) return target;
+    const delta = ((((target - current) % 360) + 540) % 360) - 180;
+    return current + delta;
+  }
+
+  /**
+   * Normalise an `hourCycle` option (or the locale default) to the two
+   * layouts the clock supports.
+   *
+   * @param {string | undefined} hourCycle `'h11'`, `'h12'`, `'h23'` or `'h24'`
+   * @param {string} locale
+   * @returns {'h12' | 'h23'}
+   */
+  function resolveHourCycle(hourCycle, locale) {
+    let cycle = hourCycle;
+    if (cycle == null) {
+      const resolved = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions();
+      cycle = resolved.hourCycle ?? (resolved.hour12 ? 'h12' : 'h23');
+    }
+    if (cycle === 'h11' || cycle === 'h12') return 'h12';
+    if (cycle === 'h23' || cycle === 'h24') return 'h23';
+    throw new TypeError(`MaterialDatetimePicker: unknown hourCycle "${cycle}". Use "h12" or "h23".`);
+  }
+
+  //
   // HTML templates for the picker. Every dynamic value is escaped before being
   // interpolated so that labels and class names supplied through options can
   // never inject markup.
@@ -422,6 +483,8 @@
    * @typedef {object} ClockOption
    * @property {number} value
    * @property {string} label
+   * @property {number} position 0 to 11, clockwise from 12 o'clock
+   * @property {boolean} [inner] shown on the inner ring (24-hour clock)
    */
 
   /**
@@ -429,7 +492,7 @@
    * @param {string} params.id unique id prefix for this picker instance
    * @param {'hours' | 'minutes'} params.face
    * @param {string} params.legend
-   * @param {ClockOption[]} params.options twelve options, the first at 12 o'clock
+   * @param {ClockOption[]} params.options in keyboard order
    * @param {string} params.numClass
    * @returns {SafeHtml}
    */
@@ -439,9 +502,13 @@
     data-face="${face}"
   >
     <legend class="c-datepicker__sr-only">${legend}</legend>
+    <span class="c-datepicker__clock-hand" aria-hidden="true"></span>
     ${options.map(
-      ({ value, label }, i) =>
-        html` <span class="c-datepicker__clock-item" style="--i: ${i}">
+      ({ value, label, position, inner }) =>
+        html` <span
+          class="${cx('c-datepicker__clock-item', inner && 'c-datepicker__clock-item--inner')}"
+          data-pos="${position}"
+        >
           <label class="${numClass}">
             <input
               class="c-datepicker__sr-only"
@@ -467,6 +534,7 @@
    * @param {PickerStyles} params.styles
    * @param {PickerLabels & { am: string, pm: string }} params.labels
    * @param {Array<{ narrow: string, long: string }>} params.weekdays ordered from the first day of the week
+   * @param {'h12' | 'h23'} params.hourCycle
    * @param {ClockOption[]} params.hourOptions
    * @param {ClockOption[]} params.minuteOptions
    * @returns {string}
@@ -478,12 +546,15 @@
     styles,
     labels,
     weekdays,
+    hourCycle,
     hourOptions,
     minuteOptions
   }) {
+    const hour12 = hourCycle === 'h12';
     return html` <dialog
     class="${styles.dialog}"
     aria-labelledby="${id}-title"
+    data-hour-cycle="${hourCycle}"
     ${lightDismiss ? html`closedby="any"` : ''}
     ${lang ? html`lang="${lang}"` : ''}
   >
@@ -511,7 +582,12 @@
             type="button"
             class="c-datepicker__header-date__minutes js-date-minutes"
             data-action="show-minutes"
-          ></button>
+          ></button
+          >${
+            hour12
+              ? html`<span class="c-datepicker__header-date__period js-date-period"></span>`
+              : ''
+          }
         </span>
       </div>
       <button
@@ -576,27 +652,31 @@
       </div>
 
       <div class="c-datepicker__clock" id="${id}-clock" data-panel="clock" hidden>
-        <fieldset class="c-datepicker__clock__am-pm-toggle">
-          <legend class="c-datepicker__sr-only">${labels.period}</legend>
-          <label class="c-datepicker__period c-datepicker__period--am">
-            <input
-              class="c-datepicker__sr-only c-datepicker__clock--am"
-              type="radio"
-              name="${id}-period"
-              value="am"
-            />
-            <span>${labels.am}</span>
-          </label>
-          <label class="c-datepicker__period c-datepicker__period--pm">
-            <input
-              class="c-datepicker__sr-only c-datepicker__clock--pm"
-              type="radio"
-              name="${id}-period"
-              value="pm"
-            />
-            <span>${labels.pm}</span>
-          </label>
-        </fieldset>
+        ${
+          hour12
+            ? html`<fieldset class="c-datepicker__clock__am-pm-toggle">
+                <legend class="c-datepicker__sr-only">${labels.period}</legend>
+                <label class="c-datepicker__period c-datepicker__period--am">
+                  <input
+                    class="c-datepicker__sr-only c-datepicker__clock--am"
+                    type="radio"
+                    name="${id}-period"
+                    value="am"
+                  />
+                  <span>${labels.am}</span>
+                </label>
+                <label class="c-datepicker__period c-datepicker__period--pm">
+                  <input
+                    class="c-datepicker__sr-only c-datepicker__clock--pm"
+                    type="radio"
+                    name="${id}-period"
+                    value="pm"
+                  />
+                  <span>${labels.pm}</span>
+                </label>
+              </fieldset>`
+            : ''
+        }
         <div class="c-datepicker__clock-dial">
           ${clockFaceTemplate({ id, face: 'hours', legend: labels.hours, options: hourOptions, numClass: styles.clockNum })}
           ${clockFaceTemplate({ id, face: 'minutes', legend: labels.minutes, options: minuteOptions, numClass: styles.clockNum })}
@@ -733,6 +813,8 @@
    * @property {Intl.DateTimeFormatOptions | ((date: Date) => string)} [format] how the value is written to `el`
    * @property {string} [locale] BCP 47 locale used for all text; defaults to the browser locale
    * @property {number} [weekStart] first day of the week, 0 (Sunday) to 6 (Saturday); defaults to the locale's
+   * @property {'h12' | 'h23' | 'h11' | 'h24'} [hourCycle] `'h12'` for a 12-hour clock with AM/PM, `'h23'` for a
+   *   24-hour clock; defaults to the locale's
    * @property {DateInput} [min] earliest selectable day
    * @property {DateInput} [max] latest selectable day
    * @property {(date: Date) => boolean} [dateValidator] return `false` to disable a day
@@ -809,9 +891,20 @@
     /** @type {AbortController | null} */
     #abort = null;
     #closing = false;
-    #pointerInput = false;
+    /** the last rotation of each clock hand, unwrapped so it animates the short way round */
+    #handRotation = {
+      hours: /** @type {number | null} */ (null),
+      minutes: /** @type {number | null} */ (null)
+    };
+    /** pointer currently dragging the clock hand */
+    /** @type {number | null} */
+    #dragPointer = null;
+    /** swallow the click that follows a pointer interaction handled by the dial */
+    #suppressClick = false;
     #id;
     #locale;
+    /** @type {'h12' | 'h23'} */
+    #hourCycle;
     #weekStart;
     #fmt;
     /** @type {Date | null} */
@@ -844,7 +937,12 @@
       this.#id = `${PREFIX}-${instanceCount}`;
       this.#locale = new Intl.DateTimeFormat(options.locale).resolvedOptions().locale;
       this.#weekStart = options.weekStart ?? getFirstDayOfWeek(this.#locale);
-      this.#fmt = createFormatters(this.#locale, this.options.format);
+      this.#hourCycle = resolveHourCycle(options.hourCycle, this.#locale);
+      this.#fmt = createFormatters(
+        this.#locale,
+        this.options.format,
+        options.hourCycle == null ? undefined : this.#hourCycle
+      );
       this.#min = options.min == null ? null : startOfDay(toDate(options.min));
       this.#max = options.max == null ? null : startOfDay(toDate(options.max));
 
@@ -887,6 +985,7 @@
       this.#focusDate = startOfDay(this.#value);
       this.#view = 'calendar';
       this.#face = 'hours';
+      this.#handRotation = { hours: null, minutes: null };
 
       const container = this.options.container ?? document.body;
       const template = document.createElement('template');
@@ -901,16 +1000,22 @@
           pm: this.options.labels.pm ?? this.#fmt.pm
         },
         weekdays: this.#fmt.weekdays(this.#weekStart),
-        hourOptions: Array.from({ length: 12 }, (_, i) => ({
-          value: i,
-          label: this.#fmt.number(i === 0 ? 12 : i)
-        })),
+        hourCycle: this.#hourCycle,
+        hourOptions: this.#hourOptions(),
         minuteOptions: Array.from({ length: 12 }, (_, i) => ({
           value: i * MINUTE_STEP,
-          label: this.#fmt.twoDigits(i * MINUTE_STEP)
+          label: this.#fmt.twoDigits(i * MINUTE_STEP),
+          position: i
         }))
       });
       const dialog = /** @type {HTMLDialogElement} */ (template.content.firstElementChild);
+      // positions are applied through the CSSOM so the markup has no inline styles
+      for (const item of dialog.querySelectorAll('[data-pos]')) {
+        /** @type {HTMLElement} */ (item).style.setProperty(
+          '--i',
+          String(item.getAttribute('data-pos'))
+        );
+      }
       container.append(dialog);
       this.#dialog = dialog;
       this.#closing = false;
@@ -1035,6 +1140,29 @@
     // ---------------------------------------------------------------------------
 
     /**
+     * Hour radios in keyboard order. A 12-hour clock has 12 o'clock (value 0)
+     * then 1 to 11. A 24-hour clock has 0 to 23: 1 to 12 on the outer ring and
+     * 00, 13 to 23 on the inner ring.
+     *
+     * @returns {import('./templates.js').ClockOption[]}
+     */
+    #hourOptions() {
+      if (this.#hourCycle === 'h12') {
+        return Array.from({ length: 12 }, (_, i) => ({
+          value: i,
+          label: this.#fmt.number(i === 0 ? 12 : i),
+          position: i
+        }));
+      }
+      return Array.from({ length: 24 }, (_, hour) => ({
+        value: hour,
+        label: hour === 0 ? this.#fmt.twoDigits(0) : this.#fmt.number(hour),
+        position: hour % 12,
+        inner: hour === 0 || hour > 12
+      }));
+    }
+
+    /**
      * @param {HTMLDialogElement} dialog
      */
     #bindEvents(dialog) {
@@ -1044,6 +1172,7 @@
       dialog.addEventListener('click', (e) => this.#onClick(e), { signal });
       dialog.addEventListener('keydown', (e) => this.#onKeydown(e), { signal });
       dialog.addEventListener('change', (e) => this.#onChange(e), { signal });
+      this.#bindDial(dialog, signal);
 
       // Esc, the Android back gesture and (with closedby="any") backdrop clicks
       dialog.addEventListener(
@@ -1063,10 +1192,6 @@
         { signal }
       );
 
-      // remember whether the last interaction used a pointer, so choosing an
-      // hour by click/tap advances to the minutes but arrow keys do not
-      dialog.addEventListener('pointerdown', () => (this.#pointerInput = true), { signal });
-
       // light dismiss for browsers without <dialog closedby> (Safari)
       if (this.options.closeOnBackdropClick && !('closedBy' in HTMLDialogElement.prototype)) {
         let pressedOutside = false;
@@ -1085,6 +1210,128 @@
     }
 
     /**
+     * Pointer support for the clock: press or drag anywhere on the dial and the
+     * hand follows, snapping to the nearest number. Releasing on the hours face
+     * moves on to the minutes. Keyboard users get native radio groups.
+     *
+     * @param {HTMLDialogElement} dialog
+     * @param {AbortSignal} signal
+     */
+    #bindDial(dialog, signal) {
+      const dial = /** @type {HTMLElement} */ (dialog.querySelector('.c-datepicker__clock-dial'));
+      const end = (/** @type {PointerEvent} */ e, /** @type {boolean} */ commit) => {
+        if (this.#dragPointer !== e.pointerId) return;
+        this.#dragPointer = null;
+        delete dial.dataset.dragging;
+        if (!commit) return;
+        if (this.#face === 'hours') this.#showView('clock', 'minutes');
+        this.#focusDefault({ focusVisible: false });
+      };
+
+      dial.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.button !== 0 || this.#dragPointer !== null) return;
+          // stop the press from moving focus or selecting text; focus is set on release
+          e.preventDefault();
+          this.#suppressClick = true;
+          this.#dragPointer = e.pointerId;
+          dial.dataset.dragging = '';
+          try {
+            dial.setPointerCapture(e.pointerId);
+          } catch {
+            // not supported (or synthetic pointer): pointerup still bubbles to the dial
+          }
+          this.#pickFromPointer(e, dial);
+        },
+        { signal }
+      );
+      dial.addEventListener(
+        'pointermove',
+        (e) => {
+          if (this.#dragPointer === e.pointerId) this.#pickFromPointer(e, dial);
+        },
+        { signal }
+      );
+      dial.addEventListener('pointerup', (e) => end(e, true), { signal });
+      dial.addEventListener('pointercancel', (e) => end(e, false), { signal });
+      dial.addEventListener('lostpointercapture', (e) => end(e, false), { signal });
+
+      // the click synthesised after a handled press would toggle a radio again
+      dialog.addEventListener(
+        'click',
+        (e) => {
+          if (!this.#suppressClick) return;
+          this.#suppressClick = false;
+          if (e.target instanceof Node && dial.contains(e.target)) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        },
+        { capture: true, signal }
+      );
+      dialog.addEventListener('keydown', () => (this.#suppressClick = false), {
+        capture: true,
+        signal
+      });
+    }
+
+    /**
+     * Select the clock number under (or nearest in angle to) a pointer.
+     *
+     * @param {PointerEvent} e
+     * @param {HTMLElement} dial
+     */
+    #pickFromPointer(e, dial) {
+      // a press directly on a number picks that number, whatever the geometry
+      const hit =
+        e.type === 'pointerdown' && e.target instanceof Element
+          ? e.target.closest('.c-datepicker__clock-item')
+          : null;
+      let input = hit?.querySelector('input') ?? null;
+
+      if (!input) {
+        const face = this.#$(`.js-clock-${this.#face}`);
+        const rect = dial.getBoundingClientRect();
+        if (!rect.width) return;
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const { position, distance } = positionFromPoint(e.clientX - cx, e.clientY - cy);
+        // the very centre has no meaningful angle
+        if (distance < rect.width * 0.08) return;
+
+        // on a 24-hour clock two numbers share each angle: take the nearer ring
+        let best = Infinity;
+        for (const item of face.querySelectorAll(
+          `.c-datepicker__clock-item[data-pos="${position}"]`
+        )) {
+          const label = /** @type {HTMLElement} */ (item.querySelector('label'));
+          const r = label.getBoundingClientRect();
+          const ringDistance = Math.hypot(r.left + r.width / 2 - cx, r.top + r.height / 2 - cy);
+          const score = Math.abs(ringDistance - distance);
+          if (score < best) {
+            best = score;
+            input = item.querySelector('input');
+          }
+        }
+      }
+
+      if (!input || input.checked) return;
+      const face = /** @type {HTMLElement} */ (input.closest('[data-face]')).dataset.face;
+      this.#applyClockValue(/** @type {'hours' | 'minutes'} */ (face), Number(input.value));
+    }
+
+    /**
+     * @param {'hours' | 'minutes'} face
+     * @param {number} value radio value
+     */
+    #applyClockValue(face, value) {
+      if (face === 'minutes') this.#setTime({ minutes: value });
+      else if (this.#hourCycle === 'h12') this.#setHour12(value);
+      else this.#setTime({ hours: value });
+    }
+
+    /**
      * @param {MouseEvent} e
      */
     #onClick(e) {
@@ -1093,17 +1340,6 @@
       const day = target.closest('td[data-date]');
       if (day instanceof HTMLElement) {
         this.#selectDay(fromDateKey(/** @type {string} */ (day.dataset.date)));
-        return;
-      }
-
-      // choosing an hour with a pointer moves on to the minutes, like v2
-      if (
-        this.#pointerInput &&
-        target instanceof HTMLInputElement &&
-        target.name === `${this.#id}-hours`
-      ) {
-        this.#setHour12(Number(target.value));
-        this.#showView('clock', 'minutes');
         return;
       }
 
@@ -1145,10 +1381,10 @@
       if (!(input instanceof HTMLInputElement) || input.type !== 'radio') return;
       switch (input.name) {
         case `${this.#id}-hours`:
-          this.#setHour12(Number(input.value));
+          this.#applyClockValue('hours', Number(input.value));
           break;
         case `${this.#id}-minutes`:
-          this.#setTime({ minutes: Number(input.value) });
+          this.#applyClockValue('minutes', Number(input.value));
           break;
         case `${this.#id}-period`:
           this.#setPeriod(/** @type {'am' | 'pm'} */ (input.value));
@@ -1163,7 +1399,6 @@
      * @param {KeyboardEvent} e
      */
     #onKeydown(e) {
-      this.#pointerInput = false;
       const target = /** @type {Element} */ (e.target);
 
       // Enter on an hour moves on to the minutes
@@ -1327,7 +1562,9 @@
     #renderHeader() {
       const value = this.#value;
       const { labels } = this.options;
-      const hours = this.#fmt.twoDigits(value.getHours());
+      const hour = value.getHours();
+      const hour12 = this.#hourCycle === 'h12';
+      const hours = hour12 ? this.#fmt.number(hour % 12 || 12) : this.#fmt.twoDigits(hour);
       const minutes = this.#fmt.twoDigits(value.getMinutes());
 
       this.#$('.js-day').textContent = this.#fmt.weekday(value);
@@ -1338,6 +1575,10 @@
       this.#$('.js-date-hours').setAttribute('aria-label', `${labels.hours}: ${hours}`);
       this.#$('.js-date-minutes').textContent = minutes;
       this.#$('.js-date-minutes').setAttribute('aria-label', `${labels.minutes}: ${minutes}`);
+      if (hour12) {
+        this.#$('.js-date-period').textContent =
+          hour < 12 ? (labels.am ?? this.#fmt.am) : (labels.pm ?? this.#fmt.pm);
+      }
     }
 
     #renderCalendar() {
@@ -1356,7 +1597,7 @@
         today: new Date(),
         weekStart: this.#weekStart,
         isDisabled: (day) => this.#isDisabled(day),
-        formatDay: this.#fmt.day,
+        formatDay: this.#fmt.dayNumber,
         formatFullDate: this.#fmt.fullDate,
         styles: this.options.styles
       });
@@ -1375,15 +1616,35 @@
       const hours = this.#value.getHours();
       const minutes = this.#value.getMinutes();
       const period = hours >= 12 ? 'pm' : 'am';
+      const hourValue = this.#hourCycle === 'h12' ? hours % 12 : hours;
 
       for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (
         this.#dialog?.querySelectorAll('input[type="radio"]') ?? []
       )) {
         const value = input.value;
-        if (input.name === `${this.#id}-hours`) input.checked = Number(value) === hours % 12;
+        if (input.name === `${this.#id}-hours`) input.checked = Number(value) === hourValue;
         else if (input.name === `${this.#id}-minutes`) input.checked = Number(value) === minutes;
         else if (input.name === `${this.#id}-period`) input.checked = value === period;
       }
+
+      this.#setHand('hours', hours % 12, this.#hourCycle === 'h23' && (hours === 0 || hours > 12));
+      this.#setHand('minutes', Math.round(minutes / MINUTE_STEP) % 12, false);
+    }
+
+    /**
+     * Point a clock hand at a position. The rotation is unwrapped so the CSS
+     * transition always takes the short way round (11 to 12 o'clock is +30deg).
+     *
+     * @param {'hours' | 'minutes'} face
+     * @param {number} position 0 to 11
+     * @param {boolean} inner pointing at the inner ring
+     */
+    #setHand(face, position, inner) {
+      const el = this.#$(`.js-clock-${face}`);
+      const rotation = nextRotation(this.#handRotation[face], position);
+      this.#handRotation[face] = rotation;
+      el.style.setProperty('--_mdtp-hand-rotation', `${rotation}deg`);
+      el.toggleAttribute('data-inner', inner);
     }
 
     #renderView() {
@@ -1402,15 +1663,17 @@
 
     /**
      * Focus the most useful control in the current view.
+     *
+     * @param {FocusOptions & { focusVisible?: boolean }} [options]
      */
-    #focusDefault() {
+    #focusDefault(options) {
       if (this.#view === 'calendar') {
-        this.#focusedCell()?.focus();
+        this.#focusedCell()?.focus(options);
       } else {
         const face = this.#$(`.js-clock-${this.#face}`);
         /** @type {HTMLElement | null} */ (
           face.querySelector('input:checked') ?? face.querySelector('input')
-        )?.focus();
+        )?.focus(options);
       }
     }
 
@@ -1436,6 +1699,8 @@
     #teardown() {
       this.#abort?.abort();
       this.#abort = null;
+      this.#dragPointer = null;
+      this.#suppressClick = false;
       this.#dialog?.remove();
       this.#dialog = null;
       this.#closing = false;
@@ -1449,8 +1714,9 @@
   /**
    * @param {string} locale
    * @param {PickerOptions['format']} format
+   * @param {'h12' | 'h23'} [hourCycle] explicit `hourCycle` option, applied to the output format
    */
-  function createFormatters(locale, format) {
+  function createFormatters(locale, format, hourCycle) {
     /** @param {Intl.DateTimeFormatOptions} options */
     const dtf = (options) => new Intl.DateTimeFormat(locale, options);
     /** @param {Intl.DateTimeFormat} f */
@@ -1461,6 +1727,7 @@
         .formatToParts(new Date(2000, 0, 1, hour))
         .find((part) => part.type === 'dayPeriod')?.value;
 
+    const dayFormat = dtf({ day: 'numeric' });
     const weekdayNarrow = dtf({ weekday: 'narrow' });
     const weekdayLong = dtf({ weekday: 'long' });
     const number = new Intl.NumberFormat(locale, { useGrouping: false });
@@ -1470,9 +1737,13 @@
       weekday: fmt(weekdayLong),
       monthYearShort: fmt(dtf({ month: 'short', year: 'numeric' })),
       monthYear: fmt(dtf({ month: 'long', year: 'numeric' })),
-      day: fmt(dtf({ day: 'numeric' })),
+      day: fmt(dayFormat),
+      /** just the number for the calendar grid ("1", not "1日"), in the locale's digits */
+      dayNumber: (/** @type {Date} */ date) =>
+        dayFormat.formatToParts(date).find((part) => part.type === 'day')?.value ??
+        dayFormat.format(date),
       fullDate: fmt(dtf({ dateStyle: 'full' })),
-      output: typeof format === 'function' ? format : fmt(dtf(format ?? { dateStyle: 'short' })),
+      output: typeof format === 'function' ? format : fmt(dtf(outputOptions(format, hourCycle))),
       number: (/** @type {number} */ n) => number.format(n),
       twoDigits: (/** @type {number} */ n) => twoDigits.format(n),
       am: dayPeriod(9) ?? 'AM',
@@ -1490,6 +1761,19 @@
         });
       }
     };
+  }
+
+  /**
+   * The `Intl` options for the value written to `el`. An explicit `hourCycle`
+   * option is applied unless the format chooses its own.
+   *
+   * @param {Intl.DateTimeFormatOptions | undefined} format
+   * @param {'h12' | 'h23' | undefined} hourCycle
+   * @returns {Intl.DateTimeFormatOptions}
+   */
+  function outputOptions(format = { dateStyle: 'short' }, hourCycle) {
+    if (!hourCycle || 'hour12' in format || 'hourCycle' in format) return format;
+    return { ...format, hourCycle };
   }
 
   /** @type {boolean | undefined} */

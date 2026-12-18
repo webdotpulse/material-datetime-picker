@@ -23,6 +23,14 @@ export declare class SafeHtml {
 export type ClockOption = {
     value: number;
     label: string;
+    /**
+     * 0 to 11, clockwise from 12 o'clock
+     */
+    position: number;
+    /**
+     * shown on the inner ring (24-hour clock)
+     */
+    inner?: boolean;
 };
 /**
  * The static skeleton of the picker dialog. Dynamic parts (header text, the
@@ -35,11 +43,12 @@ export type ClockOption = {
  * @param {PickerStyles} params.styles
  * @param {PickerLabels & { am: string, pm: string }} params.labels
  * @param {Array<{ narrow: string, long: string }>} params.weekdays ordered from the first day of the week
+ * @param {'h12' | 'h23'} params.hourCycle
  * @param {ClockOption[]} params.hourOptions
  * @param {ClockOption[]} params.minuteOptions
  * @returns {string}
  */
-export declare function dialogTemplate({ id, lang, lightDismiss, styles, labels, weekdays, hourOptions, minuteOptions }: {
+export declare function dialogTemplate({ id, lang, lightDismiss, styles, labels, weekdays, hourCycle, hourOptions, minuteOptions }: {
     id: string;
     lang: string | undefined;
     lightDismiss: boolean;
@@ -52,6 +61,7 @@ export declare function dialogTemplate({ id, lang, lightDismiss, styles, labels,
         narrow: string;
         long: string;
     }>;
+    hourCycle: 'h12' | 'h23';
     hourOptions: ClockOption[];
     minuteOptions: ClockOption[];
 }): string;

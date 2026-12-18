@@ -11,6 +11,9 @@
         color-scheme: light;
         font-family: Roboto, system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
+        --demo-card: light-dark(#fff, #1e1f20);
+        --demo-border: light-dark(#e0e0e0, #333);
+        --demo-muted: light-dark(#616161, #a8a8a8);
       }
 
       :root:has(#dark:checked) {
@@ -18,7 +21,7 @@
       }
 
       body {
-        max-width: 40rem;
+        max-width: 64rem;
         margin: 2rem auto;
         padding: 0 1rem;
         line-height: 1.5;
@@ -26,96 +29,376 @@
         color: light-dark(#212121, #e8e8e8);
       }
 
-      section {
-        margin-block: 2rem;
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
       }
 
-      h2 {
-        font-size: 1.1rem;
+      h1 {
+        margin: 0;
+      }
+
+      .lead {
+        color: var(--demo-muted);
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+        gap: 1rem;
+        margin-block: 1.5rem;
+      }
+
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 1.25rem;
+        border: 1px solid var(--demo-border);
+        border-radius: 12px;
+        background: var(--demo-card);
+      }
+
+      .card--wide {
+        grid-column: 1 / -1;
+      }
+
+      .card h2 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+
+      .card p {
+        margin: 0;
+        color: var(--demo-muted);
+        font-size: 0.9rem;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
       }
 
       .demo-btn {
         padding: 0.5rem 1rem;
         border: 0;
         border-radius: 4px;
-        background: #00838f;
+        background: var(--btn-bg, #00838f);
         color: #fff;
         font: inherit;
         font-weight: 500;
         cursor: pointer;
       }
 
-      input[type='text'] {
+      .demo-btn--ghost {
+        border: 1px solid var(--demo-border);
+        background: transparent;
+        color: inherit;
+      }
+
+      .demo-btn:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid #00838f;
+        outline-offset: 2px;
+      }
+
+      label.field {
+        display: grid;
+        gap: 0.25rem;
+        font-size: 0.85rem;
+        color: var(--demo-muted);
+      }
+
+      input[type='text'],
+      select {
         padding: 0.5rem;
+        border: 1px solid var(--demo-border);
+        border-radius: 4px;
+        background: transparent;
+        color: light-dark(#212121, #e8e8e8);
         font: inherit;
+      }
+
+      input[readonly] {
+        cursor: pointer;
+      }
+
+      output,
+      code {
+        font-family: ui-monospace, monospace;
+        font-size: 0.85rem;
       }
 
       output {
         display: block;
-        margin-top: 0.5rem;
-        font-family: ui-monospace, monospace;
+        min-height: 1.5em;
+        overflow-wrap: anywhere;
       }
 
+      .log {
+        min-height: 9rem;
+        margin: 0;
+        padding: 0.5rem 0.75rem;
+        border-radius: 6px;
+        background: light-dark(#f5f5f5, #151515);
+        font-family: ui-monospace, monospace;
+        font-size: 0.8rem;
+        list-style: none;
+      }
+
+      .log li:first-child {
+        font-weight: 600;
+      }
+
+      /* themes applied through `styles.dialog` */
       .theme-purple {
         --mdtp-primary: #6a1b9a;
         --mdtp-primary-dark: #4a148c;
       }
+
+      .theme-indigo {
+        --mdtp-primary: #3949ab;
+        --mdtp-primary-dark: #283593;
+        --mdtp-radius: 20px;
+        --mdtp-width: 320px;
+      }
+
+      .theme-orange {
+        --mdtp-primary: #bf360c;
+        --mdtp-primary-dark: #8d2a0b;
+        --mdtp-duration: 320ms;
+      }
+
+      .theme-forest {
+        --mdtp-primary: #2e7d32;
+        --mdtp-primary-dark: #1b5e20;
+        --mdtp-surface: light-dark(#f1f8e9, #17200f);
+        --mdtp-subtle: light-dark(#dcedc8, #26341a);
+        --mdtp-font-family: Georgia, serif;
+      }
     </style>
   </head>
   <body>
-    <h1>Material Datetime Picker</h1>
-    <label><input type="checkbox" id="dark" /> Dark page colour scheme</label>
+    <header>
+      <div>
+        <h1>Material Datetime Picker</h1>
+        <p class="lead">Dependency-free, accessible, native &lt;dialog&gt;. v3 demos.</p>
+      </div>
+      <label><input type="checkbox" id="dark" /> Dark page colour scheme</label>
+    </header>
 
-    <section>
-      <h2>Basic</h2>
-      <button type="button" class="demo-btn" id="basic-btn">Open date picker</button>
-      <output id="basic-output"></output>
-    </section>
+    <div class="grid">
+      <section class="card">
+        <h2>Basic (12-hour)</h2>
+        <p>Default options. Drag the clock hand or tap a number.</p>
+        <div class="row">
+          <button type="button" class="demo-btn" id="basic-btn">Open date picker</button>
+        </div>
+        <output id="basic-output"></output>
+      </section>
 
-    <section>
-      <h2>Bound to an input, weekdays in the next 60 days only</h2>
-      <label>
-        Appointment
-        <input type="text" id="appointment" readonly />
-      </label>
-    </section>
+      <section class="card">
+        <h2>24-hour clock</h2>
+        <p><code>hourCycle: 'h23'</code> shows 00–23 on two rings, no AM/PM.</p>
+        <label class="field">
+          Departure
+          <input type="text" id="departure" readonly placeholder="Choose a time" />
+        </label>
+      </section>
 
-    <section>
-      <h2>Localised (Deutsch) with a custom theme</h2>
-      <button type="button" class="demo-btn" id="de-btn">Datum wählen</button>
-      <output id="de-output"></output>
-    </section>
+      <section class="card">
+        <h2>Bound to an input with limits</h2>
+        <p>
+          Weekdays within the next 60 days, via <code>min</code>, <code>max</code> and
+          <code>dateValidator</code>.
+        </p>
+        <label class="field">
+          Appointment
+          <input type="text" id="appointment" readonly placeholder="Choose a weekday" />
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>Localised (Deutsch) with a theme</h2>
+        <p>The <code>de-DE</code> locale uses a 24-hour clock and Monday weeks automatically.</p>
+        <div class="row">
+          <button type="button" class="demo-btn" id="de-btn" style="--btn-bg: #6a1b9a">
+            Datum wählen
+          </button>
+        </div>
+        <output id="de-output"></output>
+      </section>
+
+      <section class="card">
+        <h2>Custom format, any element</h2>
+        <p>
+          <code>format</code> as a function; a non-input <code>el</code> gets
+          <code>data-value</code> and DOM events.
+        </p>
+        <div class="row">
+          <button type="button" class="demo-btn demo-btn--ghost" id="deadline">
+            Set a deadline
+          </button>
+        </div>
+        <output id="deadline-output"></output>
+      </section>
+
+      <section class="card">
+        <h2>Themes with CSS custom properties</h2>
+        <p>Colours, radius, width, speed and font via <code>--mdtp-*</code>.</p>
+        <div class="row">
+          <button
+            type="button"
+            class="demo-btn"
+            data-theme="theme-indigo"
+            style="--btn-bg: #3949ab"
+          >
+            Indigo
+          </button>
+          <button
+            type="button"
+            class="demo-btn"
+            data-theme="theme-orange"
+            style="--btn-bg: #bf360c"
+          >
+            Ember
+          </button>
+          <button
+            type="button"
+            class="demo-btn"
+            data-theme="theme-forest"
+            style="--btn-bg: #2e7d32"
+          >
+            Forest
+          </button>
+        </div>
+        <output id="theme-output"></output>
+      </section>
+
+      <section class="card card--wide">
+        <h2>Locale playground</h2>
+        <p>
+          Month and weekday names, digits, day periods and week start all come from
+          <code>Intl</code>.
+        </p>
+        <div class="row">
+          <label class="field">
+            Locale
+            <select id="pg-locale">
+              <option value="en-US">English (US)</option>
+              <option value="en-GB">English (UK)</option>
+              <option value="de-DE">Deutsch</option>
+              <option value="fr-FR">Français</option>
+              <option value="nl-NL">Nederlands</option>
+              <option value="es-ES">Español</option>
+              <option value="ja-JP">日本語</option>
+              <option value="ko-KR">한국어</option>
+              <option value="hi-IN">हिन्दी</option>
+              <option value="ar-EG">العربية (مصر)</option>
+            </select>
+          </label>
+          <label class="field">
+            Clock
+            <select id="pg-hour-cycle">
+              <option value="">Locale default</option>
+              <option value="h12">12-hour</option>
+              <option value="h23">24-hour</option>
+            </select>
+          </label>
+          <label class="field">
+            Week starts on
+            <select id="pg-week-start">
+              <option value="">Locale default</option>
+              <option value="0">Sunday</option>
+              <option value="1">Monday</option>
+              <option value="6">Saturday</option>
+            </select>
+          </label>
+          <button type="button" class="demo-btn" id="pg-open" style="align-self: end">Open</button>
+        </div>
+        <output id="pg-output"></output>
+      </section>
+
+      <section class="card card--wide">
+        <h2>Programmatic API and events</h2>
+        <p>
+          <code>set()</code>, <code>get()</code>, <code>open()</code> and every event via
+          <code>on('*')</code>. This one ignores backdrop clicks (<code
+            >closeOnBackdropClick: false</code
+          >).
+        </p>
+        <div class="row">
+          <button type="button" class="demo-btn" id="api-open">open()</button>
+          <button type="button" class="demo-btn demo-btn--ghost" id="api-tomorrow">
+            set(tomorrow 09:00)
+          </button>
+          <button type="button" class="demo-btn demo-btn--ghost" id="api-silent">
+            set(next Monday 14:30, { silent: true })
+          </button>
+          <button type="button" class="demo-btn demo-btn--ghost" id="api-get">get()</button>
+        </div>
+        <ol class="log" id="api-log" aria-live="polite"></ol>
+      </section>
+    </div>
 
     <script type="module">
       import MaterialDatetimePicker from '../dist/material-datetime-picker.mjs';
 
+      const $ = (id) => document.getElementById(id);
+
+      /** Open a picker from a read-only input with the mouse or keyboard. */
+      function bindInput(input, picker) {
+        input.addEventListener('click', () => picker.open());
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            picker.open();
+          }
+        });
+      }
+
       // Basic
-      const basicOutput = document.getElementById('basic-output');
       const basic = new MaterialDatetimePicker()
-        .on('submit', (date) => (basicOutput.value = date.toString()))
-        .on('cancel', () => (basicOutput.value = 'Cancelled'));
-      document.getElementById('basic-btn').addEventListener('click', () => basic.open());
+        .on('submit', (date) => ($('basic-output').value = date.toString()))
+        .on('cancel', () => ($('basic-output').value = 'Cancelled'));
+      $('basic-btn').addEventListener('click', () => basic.open());
+
+      // 24-hour clock
+      bindInput(
+        $('departure'),
+        new MaterialDatetimePicker({
+          el: $('departure'),
+          hourCycle: 'h23',
+          format: {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit'
+          }
+        })
+      );
 
       // Input binding with min/max and a validator
-      const input = document.getElementById('appointment');
       const today = new Date();
-      const appointment = new MaterialDatetimePicker({
-        el: input,
-        min: today,
-        max: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 60),
-        dateValidator: (date) => date.getDay() !== 0 && date.getDay() !== 6,
-        format: { dateStyle: 'medium', timeStyle: 'short' }
-      });
-      input.addEventListener('click', () => appointment.open());
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          appointment.open();
-        }
-      });
+      bindInput(
+        $('appointment'),
+        new MaterialDatetimePicker({
+          el: $('appointment'),
+          min: today,
+          max: new Date(today.getFullYear(), today.getMonth(), today.getDate() + 60),
+          dateValidator: (date) => date.getDay() !== 0 && date.getDay() !== 6,
+          format: { dateStyle: 'medium', timeStyle: 'short' }
+        })
+      );
 
       // Localised and themed
-      const deOutput = document.getElementById('de-output');
       const de = new MaterialDatetimePicker({
         locale: 'de-DE',
         styles: { dialog: 'c-datepicker theme-purple' },
@@ -128,13 +411,100 @@
           showCalendar: 'Kalender anzeigen',
           showClock: 'Uhr anzeigen',
           hours: 'Stunden',
-          minutes: 'Minuten',
-          period: 'Vormittag oder Nachmittag'
+          minutes: 'Minuten'
         }
       }).on('submit', (date) => {
-        deOutput.value = date.toLocaleString('de-DE', { dateStyle: 'full', timeStyle: 'short' });
+        $('de-output').value = date.toLocaleString('de-DE', {
+          dateStyle: 'full',
+          timeStyle: 'short'
+        });
       });
-      document.getElementById('de-btn').addEventListener('click', () => de.open());
+      $('de-btn').addEventListener('click', () => de.open());
+
+      // Custom format on a non-input element, listening to DOM events
+      const pad = (n) => String(n).padStart(2, '0');
+      const deadlineEl = $('deadline');
+      const deadline = new MaterialDatetimePicker({
+        el: deadlineEl,
+        format: (d) =>
+          `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+      });
+      deadlineEl.addEventListener('click', () => deadline.open());
+      deadlineEl.addEventListener('close', () => {
+        deadlineEl.textContent = `Due ${deadlineEl.dataset.value}`;
+      });
+      deadlineEl.addEventListener('submit', (e) => {
+        $('deadline-output').value = `submit event: detail.value = ${e.detail.value.toISOString()}`;
+      });
+
+      // Themes
+      for (const button of document.querySelectorAll('[data-theme]')) {
+        const picker = new MaterialDatetimePicker({
+          styles: { dialog: `c-datepicker ${button.dataset.theme}` }
+        }).on('submit', (date) => {
+          $('theme-output').value = `${button.textContent.trim()}: ${date.toLocaleString()}`;
+        });
+        button.addEventListener('click', () => picker.open());
+      }
+
+      // Locale playground
+      let playgroundValue = new Date();
+      $('pg-open').addEventListener('click', () => {
+        const locale = $('pg-locale').value;
+        const hourCycle = $('pg-hour-cycle').value || undefined;
+        const weekStart =
+          $('pg-week-start').value === '' ? undefined : Number($('pg-week-start').value);
+        const picker = new MaterialDatetimePicker({
+          locale,
+          hourCycle,
+          weekStart,
+          default: playgroundValue
+        });
+        picker
+          .on('submit', (date) => {
+            playgroundValue = date;
+            $('pg-output').value = date.toLocaleString(locale, {
+              dateStyle: 'full',
+              timeStyle: 'short',
+              ...(hourCycle && { hourCycle })
+            });
+          })
+          .on('close', () => picker.destroy())
+          .open();
+      });
+
+      // Programmatic API and the event log
+      const log = $('api-log');
+      const time = (d) => d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      const api = new MaterialDatetimePicker({ closeOnBackdropClick: false }).on(
+        '*',
+        (name, date) => {
+          const item = document.createElement('li');
+          item.textContent = `${new Date().toLocaleTimeString()}  ${name.padEnd(12)} ${date ? time(date) : ''}`;
+          log.prepend(item);
+          while (log.children.length > 8) log.lastElementChild.remove();
+        }
+      );
+      const at = (days, hours, minutes) => {
+        const d = new Date();
+        d.setDate(d.getDate() + days);
+        d.setHours(hours, minutes, 0, 0);
+        return d;
+      };
+      $('api-open').addEventListener('click', () => api.open());
+      $('api-tomorrow').addEventListener('click', () => api.set(at(1, 9, 0)));
+      $('api-silent').addEventListener('click', () => {
+        const daysToMonday = (8 - new Date().getDay()) % 7 || 7;
+        api.set(at(daysToMonday, 14, 30), { silent: true });
+        const item = document.createElement('li');
+        item.textContent = `${new Date().toLocaleTimeString()}  (silent set, no events)`;
+        log.prepend(item);
+      });
+      $('api-get').addEventListener('click', () => {
+        const item = document.createElement('li');
+        item.textContent = `${new Date().toLocaleTimeString()}  get()        ${time(api.get())}`;
+        log.prepend(item);
+      });
     </script>
   </body>
 </html>

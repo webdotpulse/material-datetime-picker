@@ -10,6 +10,7 @@ A ground-up rewrite with no runtime dependencies, built on the native `<dialog>`
 
 - Removed the `moment` and `rome` dependencies. Values passed to listeners and returned by `get()` are now native `Date` objects.
 - `format` takes `Intl.DateTimeFormatOptions` or a `(date) => string` function. Moment format strings throw a `TypeError`.
+- The clock follows the locale, so 24-hour locales (for example `de-DE` and `en-GB`) get a 24-hour clock. Pass `hourCycle: 'h12'` to keep AM/PM.
 - `dateValidator` is a plain `(date: Date) => boolean`. rome validator factories are no longer supported.
 - The stylesheet is no longer imported by the JavaScript. Include `material-datetime-picker/css` or `dist/material-datetime-picker.css`.
 - The Material Icons web font is no longer needed (the icons are inline SVG).
@@ -26,6 +27,8 @@ A ground-up rewrite with no runtime dependencies, built on the native `<dialog>`
 - Native modal `<dialog>` in the top layer, so `container` needs no `z-index`. Focus is trapped and returned to the element that opened the picker.
 - WAI-ARIA date picker keyboard support: arrow keys, Home/End, Page Up/Down, Shift + Page Up/Down, and Enter/Space.
 - A keyboard-operable clock made of native radio groups. Enter on an hour moves on to the minutes.
+- A 24-hour clock (`hourCycle: 'h23'`) with 00 and 13–23 on an inner ring. The default comes from the locale, and the header shows AM/PM on 12-hour clocks.
+- Drag the clock hand with a mouse, pen or touch. It snaps to the nearest number and animates the short way round (11 → 12 no longer spins backwards). The hours and minutes faces zoom in when shown.
 - `locale`, `weekStart` (the default comes from the locale), `min`, `max`, `closeOnBackdropClick` and `labels` options.
 - `submit()`, `cancel()`, `destroy()`, `isOpen` and `dialog`. `close()` returns a promise.
 - `set(value, { silent: true })`. `default`, `min`, `max` and `set()` accept a `Date`, timestamp, string, or any object with `toDate()` or `toJSDate()`.
@@ -48,6 +51,7 @@ A ground-up rewrite with no runtime dependencies, built on the native `<dialog>`
 - `<a>` elements without `href` were used as buttons and could not be reached by keyboard.
 - Deprecated `KeyboardEvent.which`.
 - Labels are now HTML-escaped.
+- No inline `style` attributes in the generated markup, so the picker works under a strict `style-src` Content Security Policy.
 
 ### Tooling
 

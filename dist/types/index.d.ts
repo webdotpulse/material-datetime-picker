@@ -105,6 +105,11 @@ export type PickerOptions = {
      */
     weekStart?: number;
     /**
+     * `'h12'` for a 12-hour clock with AM/PM, `'h23'` for a
+     * 24-hour clock; defaults to the locale's
+     */
+    hourCycle?: 'h12' | 'h23' | 'h11' | 'h24';
+    /**
      * earliest selectable day
      */
     min?: DateInput;

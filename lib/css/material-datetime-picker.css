@@ -30,6 +30,10 @@
   --_mdtp-clock-size: var(--mdtp-clock-size, 240px);
   --_mdtp-clock-radius: var(--mdtp-clock-radius, 96px);
   --_mdtp-clock-num-size: var(--mdtp-clock-num-size, 40px);
+  /* inner ring of the 24-hour clock (00, 13–23) */
+  --_mdtp-clock-inner-radius: var(--mdtp-clock-inner-radius, 60px);
+  --_mdtp-clock-inner-num-size: var(--mdtp-clock-inner-num-size, 32px);
+  --_mdtp-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* follow the page's color-scheme (e.g. `:root { color-scheme: light dark }`) */
@@ -242,12 +246,20 @@
   border-radius: var(--_mdtp-radius);
 }
 
+.c-datepicker__header-date__period {
+  margin-inline-start: 0.25em;
+  font-size: 14px;
+  font-weight: 500;
+  vertical-align: 0.4em;
+}
+
 /* dim the parts of the header that are not being edited */
 .c-datepicker__header-date__month,
 .c-datepicker__header-date__day,
 .c-datepicker__header-date__hours,
 .c-datepicker__header-date__minutes,
-.c-datepicker__header-date__separator {
+.c-datepicker__header-date__separator,
+.c-datepicker__header-date__period {
   opacity: var(--_mdtp-dimmed-opacity);
   transition: opacity 100ms ease-in-out;
 }
@@ -255,6 +267,7 @@
 .c-datepicker[data-view='calendar'] .c-datepicker__header-date__month,
 .c-datepicker[data-view='calendar'] .c-datepicker__header-date__day,
 .c-datepicker[data-view='clock'] .c-datepicker__header-date__separator,
+.c-datepicker[data-view='clock'] .c-datepicker__header-date__period,
 .c-datepicker[data-view='clock'][data-face='hours'] .c-datepicker__header-date__hours,
 .c-datepicker[data-view='clock'][data-face='minutes'] .c-datepicker__header-date__minutes {
   opacity: 1;
@@ -466,6 +479,11 @@
   margin: 0 auto;
   border-radius: 50%;
   background-color: var(--_mdtp-subtle);
+  /* the dial handles touch drags itself */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .c-datepicker__clock-face {
@@ -490,50 +508,86 @@
   translate: -50% -50%;
 }
 
-/* each item fills the dial and is rotated into place around its centre */
-.c-datepicker__clock-item {
+/*
+ * One hand per face, rotated by the script through --_mdtp-hand-rotation.
+ * The knob at its tip sits under the selected number and travels with it.
+ */
+.c-datepicker__clock-hand {
+  --_mdtp-hand-length: var(--_mdtp-clock-radius);
+  --_mdtp-knob-size: var(--_mdtp-clock-num-size);
   position: absolute;
-  inset: 0;
-  rotate: calc(var(--i) * 30deg);
+  bottom: 50%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: var(--_mdtp-hand-length);
+  background-color: var(--_mdtp-primary);
+  transform-origin: 50% 100%;
+  rotate: var(--_mdtp-hand-rotation, 0deg);
   pointer-events: none;
 }
 
-/* the clock hand, from the centre to the edge of the number */
-.c-datepicker__clock-item::before {
+.c-datepicker__clock-hand::after {
   content: '';
   position: absolute;
-  top: calc(50% - var(--_mdtp-clock-radius) + var(--_mdtp-clock-num-size) / 2);
-  left: calc(50% - 1px);
-  width: 2px;
-  height: calc(var(--_mdtp-clock-radius) - var(--_mdtp-clock-num-size) / 2);
+  top: 0;
+  left: 50%;
+  width: var(--_mdtp-knob-size);
+  height: var(--_mdtp-knob-size);
+  border-radius: 50%;
   background-color: var(--_mdtp-primary);
-  opacity: 0;
+  translate: -50% -50%;
+}
+
+.c-datepicker__clock-face[data-inner] .c-datepicker__clock-hand {
+  --_mdtp-hand-length: var(--_mdtp-clock-inner-radius);
+  --_mdtp-knob-size: var(--_mdtp-clock-inner-num-size);
+}
+
+/* each item fills the dial and is rotated into place around its centre */
+.c-datepicker__clock-item {
+  --_mdtp-num-radius: var(--_mdtp-clock-radius);
+  --_mdtp-num-size: var(--_mdtp-clock-num-size);
+  position: absolute;
+  inset: 0;
+  rotate: calc(var(--i, 0) * 30deg);
+  pointer-events: none;
+}
+
+.c-datepicker__clock-item--inner {
+  --_mdtp-num-radius: var(--_mdtp-clock-inner-radius);
+  --_mdtp-num-size: var(--_mdtp-clock-inner-num-size);
+  font-size: 12px;
 }
 
 .c-datepicker__clock__num {
   position: absolute;
-  top: calc(50% - var(--_mdtp-clock-radius));
+  top: calc(50% - var(--_mdtp-num-radius));
   left: 50%;
   z-index: 1;
-  width: var(--_mdtp-clock-num-size);
-  height: var(--_mdtp-clock-num-size);
-  margin: calc(var(--_mdtp-clock-num-size) / -2);
+  width: var(--_mdtp-num-size);
+  height: var(--_mdtp-num-size);
+  margin: calc(var(--_mdtp-num-size) / -2);
   border-radius: 50%;
   font-size: 14px;
-  line-height: var(--_mdtp-clock-num-size);
-  rotate: calc(var(--i) * -30deg);
+  line-height: var(--_mdtp-num-size);
+  rotate: calc(var(--i, 0) * -30deg);
   pointer-events: auto;
   cursor: pointer;
-  user-select: none;
   transition: background-color 100ms ease-in-out;
+}
+
+.c-datepicker__clock-item--inner .c-datepicker__clock__num {
+  color: var(--_mdtp-muted);
+  font-size: 12px;
 }
 
 .c-datepicker__clock__num:hover {
   background-color: color-mix(in srgb, var(--_mdtp-primary) 24%, transparent);
 }
 
-.c-datepicker__clock__num:has(input:checked) {
-  background-color: var(--_mdtp-primary);
+/* the knob already highlights the selected number */
+.c-datepicker__clock .c-datepicker__clock__num:has(input:checked) {
+  background-color: transparent;
   color: var(--_mdtp-on-primary);
 }
 
@@ -542,17 +596,46 @@
   outline-offset: 2px;
 }
 
-.c-datepicker__clock-item:has(input:checked)::before {
-  opacity: 1;
+.c-datepicker__clock-dial[data-dragging],
+.c-datepicker__clock-dial[data-dragging] .c-datepicker__clock__num {
+  cursor: grabbing;
 }
 
-/* while hovering a number, move the hand to it */
-.c-datepicker__clock-face:has(.c-datepicker__clock__num:hover) .c-datepicker__clock-item::before {
-  opacity: 0;
+.c-datepicker__clock-dial[data-dragging] .c-datepicker__clock__num:hover {
+  background-color: transparent;
 }
 
-.c-datepicker__clock-face .c-datepicker__clock-item:has(.c-datepicker__clock__num:hover)::before {
-  opacity: 1;
+@media (prefers-reduced-motion: no-preference) {
+  .c-datepicker__clock-hand {
+    transition:
+      rotate var(--_mdtp-duration) var(--_mdtp-ease),
+      height var(--_mdtp-duration) var(--_mdtp-ease);
+  }
+
+  .c-datepicker__clock-hand::after {
+    transition:
+      width var(--_mdtp-duration) var(--_mdtp-ease),
+      height var(--_mdtp-duration) var(--_mdtp-ease);
+  }
+
+  /* follow the pointer closely while dragging */
+  .c-datepicker__clock-dial[data-dragging] .c-datepicker__clock-hand {
+    transition-duration: 90ms;
+  }
+
+  /* hours and minutes faces zoom in when shown */
+  .c-datepicker__clock-face {
+    transition:
+      opacity var(--_mdtp-duration) var(--_mdtp-ease),
+      scale var(--_mdtp-duration) var(--_mdtp-ease);
+  }
+
+  @starting-style {
+    .c-datepicker__clock-face {
+      opacity: 0;
+      scale: 0.9;
+    }
+  }
 }
 
 /* -------------------------------------------------------------------------
@@ -593,15 +676,21 @@
   }
 
   .c-datepicker__day--selected::before,
-  .c-datepicker__clock__num:has(input:checked),
   .c-datepicker__period:has(input:checked) {
     forced-color-adjust: none;
     background-color: Highlight;
     color: HighlightText;
   }
 
-  .c-datepicker__clock-item::before,
+  .c-datepicker__clock-hand,
+  .c-datepicker__clock-hand::after,
   .c-datepicker__clock-face::after {
-    background-color: CanvasText;
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+
+  .c-datepicker .c-datepicker__clock__num:has(input:checked) {
+    forced-color-adjust: none;
+    color: HighlightText;
   }
 }
